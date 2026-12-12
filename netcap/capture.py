@@ -31,7 +31,7 @@ STORAGE_JS = """() => {
     };
 }"""
 @app.command()
-def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bodies: bool = False, scroll: bool = False, screenshot: bool = False):
+def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bodies: bool = False, scroll: bool = False, screenshot: bool = False, headed: bool = False):
     t0 = time.time()
     started_at = datetime.now().isoformat(timespec="seconds")
     if not url.startswith("https://") and not url.startswith("http://"):
@@ -272,7 +272,7 @@ def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bod
         })
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(headless=not headed)
         context_options = {}
         if har:
             context_options["record_har_path"] = run_dir / "capture.har"
