@@ -66,6 +66,9 @@ One object.
 | `bodies` | bool | Response bodies were saved |
 | `scroll` | bool | The page was scrolled. Scrolling is skipped when `nav_error` is set. |
 | `screenshot` | bool | A screenshot was requested |
+| `headed` | bool | The browser ran with a visible window instead of headless |
+| `chrome` | bool | The installed Google Chrome was used instead of Playwright's bundled Chromium |
+| `session` | bool | The capture started from a saved login session, so the site may show a logged in view |
 
 `counts`:
 

@@ -41,6 +41,10 @@ Captured 142 requests, 0 websockets (3 failed requests) in 8.2s -> out/bbc.com-2
 | `--har` | Also writes a standard `capture.har` file that opens in Chrome DevTools |
 | `--screenshot` | Takes a full page screenshot |
 | `--out DIR` | Where run folders go. Default is `out` |
+| `--headed` | Shows the browser window so you can watch what it does |
+| `--chrome` | Uses the Google Chrome installed on your machine instead of Playwright's Chromium |
+| `--login FILE` | Opens a browser so you can log in by hand, then saves the session to FILE. Captures nothing. |
+| `--session FILE` | Starts the capture already logged in, using a file saved with `--login` |
 
 A full capture of a live site looks like this:
 
@@ -69,6 +73,39 @@ bodies/           response bodies named by their sha256 hash (with --bodies)
 Every field is explained in [FORMAT.md](FORMAT.md).
 
 If a site fails to load because of a bad certificate or a domain that doesn't exist, netcap still writes the folder and records why it failed. You'll see the reason in `meta.json` under `nav_error` and in the `failure` field of the request.
+
+## Capturing while logged in
+
+Most interesting traffic only happens after you log in, so netcap can save a login and reuse it.
+
+```bash
+python -m netcap github.com --login=sessions/github.json --chrome
+```
+
+A Chrome window opens. Log in like you normally would, then go back to the terminal and press Enter. Your cookies and localStorage get saved to `sessions/github.json`. After that every capture can start logged in:
+
+```bash
+python -m netcap github.com --session=sessions/github.json --chrome
+```
+
+Log in once and keep reusing the file. Login pages are watched closely for bots, so logging in again and again is the fastest way to get your account flagged. Use the same `--chrome` setting for logging in and capturing so the site sees the same browser both times. If a strict site still kicks you out add `--headed` too.
+
+### Why --chrome and --headed
+
+Sites can tell when a browser is being controlled by a script, and they watch login pages the closest. Playwright's own Chromium sets `navigator.webdriver` to true and has a slightly different fingerprint from the Chrome people actually use, so a login from it can get blocked with something like "We detected unusual activity from your device or network". `--chrome` uses the real Google Chrome installed on your machine instead, which looks like a normal visitor and gets flagged a lot less.
+
+`--headed` matters for the capture step. `--login` always opens a visible window because you need to see it to log in. But a normal capture runs headless, and headless Chrome tells every site it's `HeadlessChrome`. Some sites tie your login to the browser that made it, so when the same session suddenly comes back from a headless browser they treat it like a stolen session and log you out. Running the capture with `--headed` makes it look like the exact same browser you logged in with.
+
+So if a site is strict, use both for both steps:
+
+```bash
+python -m netcap github.com --login=sessions/github.json --chrome
+python -m netcap github.com --session=sessions/github.json --chrome --headed
+```
+
+Sessions expire. If a capture shows the login page instead of your account, run `--login` again. netcap won't warn you about this so check the screenshot.
+
+A session file is basically your password. Keep it in `sessions/` (already in `.gitignore`) and never share it. Only use this with your own accounts or ones you're allowed to test.
 
 ## Things to know
 

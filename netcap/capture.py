@@ -30,8 +30,23 @@ STORAGE_JS = """() => {
         session: dump(sessionStorage),
     };
 }"""
+def save_login(url, path, chrome):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=False, channel="chrome" if chrome else None)
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            page.goto(url)
+        except PlaywrightError as e:
+            console.print(f"[red]Navigation failed:[/red] {str(e).splitlines()[0]}")
+            raise typer.Exit(code=1)
+        console.print("[cyan]Log in inside the browser window, then come back here and press 'Enter'[/cyan]")
+        input()
+        context.storage_state(path=path)
+        browser.close()
+    console.print(f"Session saved to [cyan]{path}[/cyan]")
 @app.command()
-def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bodies: bool = False, scroll: bool = False, screenshot: bool = False, headed: bool = False):
+def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bodies: bool = False, scroll: bool = False, screenshot: bool = False, headed: bool = False, login: str | None = None, chrome: bool = False, session: str | None = None):
     t0 = time.time()
     started_at = datetime.now().isoformat(timespec="seconds")
     if not url.startswith("https://") and not url.startswith("http://"):
@@ -39,6 +54,13 @@ def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bod
     hostname = urlparse(url).hostname
     if hostname is None:
         console.print("[red]Url is not valid[/red] [yellow]hint: https://example.com[/yellow]")
+        raise typer.Exit(code=1)
+    if login:
+        save_login(url, login, chrome)
+        raise typer.Exit()
+        
+    if session and not Path(session).exists():
+        console.print(f"[red]Session file not found:[/red] {session}")
         raise typer.Exit(code=1)
    
     domain = hostname.removeprefix("www.")
@@ -272,11 +294,13 @@ def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bod
         })
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=not headed)
+        browser = p.chromium.launch(headless=not headed, channel="chrome" if chrome else None)
         context_options = {}
         if har:
             context_options["record_har_path"] = run_dir / "capture.har"
             context_options["record_har_content"] = "embed"
+        if session:
+            context_options["storage_state"] = session
         context = browser.new_context(**context_options) 
         context.on("request", on_request)
         context.on("response", on_response)
@@ -329,6 +353,9 @@ def capture(url: str, seconds: int = 0, out: str = "out", har: bool = False, bod
                 "bodies": bodies,
                 "scroll": scroll,
                 "screenshot": screenshot,
+                "headed": headed,
+                "session": session is not None,
+                "chrome": chrome
             },
             "counts": {
                 "requests": len(records),
