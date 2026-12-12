@@ -4,5 +4,4 @@ sessions/
 *.pyc
 out/
 *.har
-next.txt
 .DS_Store
