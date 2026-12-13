@@ -91,7 +91,8 @@ It starts at the URL you give, adds everything in `/sitemap.xml`, then keeps fol
 | `--no-sitemap` | Only follow links, don't read the sitemap |
 | `--no-robots` | Ignore `robots.txt`. Only do this on your own site. |
 | `--resume DIR` | Continue a crawl that was stopped. Give it the crawl folder. |
-| `--session`, `--headed`, `--chrome`, `--scroll`, `--screenshot`, `--bodies`, `--seconds`, `--out` | Same as for `capture`, applied to every page |
+| `--bodies` | Saves the content of HTML, JavaScript and API (xhr/fetch) responses for every page, like `capture --bodies`. Off by default because it makes a crawl several times bigger, but turn it on when you're looking for vulnerabilities: JavaScript and API responses are where most findings are. |
+| `--session`, `--headed`, `--chrome`, `--scroll`, `--screenshot`, `--seconds`, `--out` | Same as for `capture`, applied to every page |
 
 Press Ctrl+C at any time. netcap saves what it has, and `--resume` carries on from where it stopped without visiting any page twice:
 
