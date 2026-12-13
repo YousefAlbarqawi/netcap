@@ -25,6 +25,19 @@ class Recorder:
         page.on("websocket", self.on_websocket)
         page.on("console", self.on_console)
         page.on("pageerror", self.on_pageerror)
+        self._attached = (context, page)
+
+    def detach(self):
+        # The crawler reuses one context for many pages, so each page's
+        # Recorder must stop listening before the next one starts.
+        context, page = self._attached
+        context.remove_listener("request", self.on_request)
+        context.remove_listener("response", self.on_response)
+        context.remove_listener("requestfailed", self.on_failed)
+        context.remove_listener("requestfinished", self.on_finished)
+        page.remove_listener("websocket", self.on_websocket)
+        page.remove_listener("console", self.on_console)
+        page.remove_listener("pageerror", self.on_pageerror)
 
     def failed_count(self):
         return sum(1 for r in self.records.values() if r["failure"])

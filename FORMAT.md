@@ -310,3 +310,74 @@ Full-page PNG screenshot taken at the end of the run.
 ## capture.har
 
 Standard HAR 1.2 file recorded by Playwright, with response bodies embedded (binary bodies as base64). It opens in Chrome DevTools (Network → Import HAR) and most HTTP tools.
+
+---
+
+# Crawl folders
+
+`netcap crawl` writes one folder per crawl, named like a capture: `<out>/<domain>-<YYYYMMDD-HHMMSS>/`.
+
+| File | Written | Contents |
+|---|---|---|
+| `meta.json` | always | The crawl's settings and totals (below). Has `"kind": "crawl"`. |
+| `routes.json` | always | Every route found, visited or not |
+| `api_routes.json` | always | Same-site `fetch`/`xhr` requests made by the pages, grouped |
+| `progress.json` | always | Internal crawl state for `--resume`. Readers should ignore it. |
+| `pages/NNNN/` | one per visited page | A full capture folder (every file above, with its own `meta.json`) plus `page.json` |
+
+Folders are numbered (`0001`, `0002`, ...) in visiting order instead of being named after their URL, because URLs can be long and contain characters that aren't allowed in file names. `page.json` says which URL a folder holds.
+
+Two URLs are treated as the same route when they only differ by `http`/`https`, a leading `www.`, a `#fragment`, or tracking parameters (`utm_*`, `at_*`, `fbclid`, `gclid`).
+
+## Crawl meta.json
+
+| Field | Type | Meaning |
+|---|---|---|
+| `format_version`, `netcap_version` | | As for a capture |
+| `kind` | string | Always `"crawl"`. Missing in a capture's `meta.json`. |
+| `url` | string | Start URL |
+| `started_at` | string | Local start time of the first run, ISO 8601 |
+| `duration_s` | float | Crawl time in seconds, summed over resumed runs |
+| `finished` | bool | `false` if the crawl was stopped early and can be resumed |
+| `options` | object | The capture options (as for a capture) plus `max_pages`, `delay`, `sitemap`, `robots` |
+| `counts` | object | `pages`, `routes`, `api_routes`, `failed_pages` (pages with a `nav_error`), `skipped_robots`, `skipped_dangerous` |
+
+## page.json
+
+One object in each `pages/NNNN/` folder.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `url` | string | URL that was visited |
+| `final_url` | string | URL after redirects |
+| `status` | int or null | HTTP status of the main document |
+| `title` | string or null | Page title. `null` if navigation failed. |
+| `nav_error` | string or null | As in a capture's `meta.json` |
+| `depth` | int | Clicks from the start page. Sitemap routes have depth 1. |
+| `found_on` | string or null | URL of the page that linked here. `null` for the start page and sitemap routes. |
+| `links` | list of strings | Same-site page links found on this page |
+
+## routes.json
+
+A list, one entry per route.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `url` | string | The route's URL, as first found |
+| `source` | string | `"start"`, `"sitemap"` or `"link"` |
+| `depth` | int | As in `page.json` |
+| `found_on` | string or null | As in `page.json` |
+| `visited` | bool | `false` if it was never captured (page limit, robots.txt, or an unsafe link) |
+| `page_dir` | string or null | Folder holding the capture, e.g. `pages/0002`. `null` if not visited. |
+
+## api_routes.json
+
+A list, one entry per method and address. Number, UUID and long hex path segments are replaced by `{id}`, so `/api/article/123` and `/api/article/456` share one entry. The query string is left out of `url`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `method` | string | HTTP method |
+| `url` | string | Address with ids replaced, e.g. `https://site.com/api/article/{id}` |
+| `examples` | list of strings | Up to 5 real URLs that matched, with their query strings |
+| `statuses` | list of int or null | Every status seen. `null` means no response arrived. |
+| `called_by` | list of strings | Page folders whose page made this call, e.g. `pages/0002` |

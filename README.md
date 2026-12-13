@@ -22,7 +22,7 @@ The last line downloads the browser Playwright uses (chromium). You only run it 
 ## Usage
 
 ```bash
-python -m netcap bbc.com
+python -m netcap capture bbc.com
 ```
 
 If you leave out `https://` netcap adds it for you. When it's done it prints one line telling you how many requests it caught and where it saved them:
@@ -49,7 +49,7 @@ Captured 142 requests, 0 websockets (3 failed requests) in 8.2s -> out/bbc.com-2
 A full capture of a live site looks like this:
 
 ```bash
-python -m netcap https://www.binance.com/en/trade/BTC_USDT --seconds=10 --scroll --bodies --har --screenshot
+python -m netcap capture https://www.binance.com/en/trade/BTC_USDT --seconds=10 --scroll --bodies --har --screenshot
 ```
 
 ## What you get
@@ -74,18 +74,55 @@ Every field is explained in [FORMAT.md](FORMAT.md).
 
 If a site fails to load because of a bad certificate or a domain that doesn't exist, netcap still writes the folder and records why it failed. You'll see the reason in `meta.json` under `nav_error` and in the `failure` field of the request.
 
+## Crawling a whole site
+
+`crawl` visits every page it can find on a site and captures each one:
+
+```bash
+python -m netcap crawl bbc.com --max-pages 500
+```
+
+It starts at the URL you give, adds everything in `/sitemap.xml`, then keeps following links that stay on the same site. Each page is captured exactly like `netcap capture` does it, into `pages/0001/`, `pages/0002/`, and so on. One browser is used for the whole crawl, so a `--session` login stays active on every page.
+
+| Flag | What it does |
+|---|---|
+| `--max-pages N` | Stop after N pages (default 100). Big sites have hundreds of thousands of pages, so always set this. |
+| `--delay S` | Seconds to wait between pages (default 1). Going faster gets you blocked. |
+| `--no-sitemap` | Only follow links, don't read the sitemap |
+| `--no-robots` | Ignore `robots.txt`. Only do this on your own site. |
+| `--resume DIR` | Continue a crawl that was stopped. Give it the crawl folder. |
+| `--session`, `--headed`, `--chrome`, `--scroll`, `--screenshot`, `--bodies`, `--seconds`, `--out` | Same as for `capture`, applied to every page |
+
+Press Ctrl+C at any time. netcap saves what it has, and `--resume` carries on from where it stopped without visiting any page twice:
+
+```bash
+python -m netcap crawl --resume out/bbc.com-20261213-150000 --max-pages 1000
+```
+
+The crawler only *visits* links. It never clicks buttons or submits forms, and it skips links containing `logout`, `signout` or `delete` so a logged-in crawl can't log you out or delete anything. Pages nothing links to, and content that only appears after clicking, won't be found.
+
+The crawl folder looks like this:
+
+```
+meta.json         what was crawled, how, when, and totals
+routes.json       every route found (visited or not) and where it came from
+api_routes.json   API calls (fetch/xhr) the pages made, grouped like /api/article/{id}
+progress.json     the crawl's state, used by --resume
+pages/0001/       one normal capture per page, plus page.json saying which URL it is
+```
+
 ## Capturing while logged in
 
 Most interesting traffic only happens after you log in, so netcap can save a login and reuse it.
 
 ```bash
-python -m netcap github.com --login=sessions/github.json --chrome
+python -m netcap capture github.com --login=sessions/github.json --chrome
 ```
 
 A Chrome window opens. Log in like you normally would, then go back to the terminal and press Enter. Your cookies and localStorage get saved to `sessions/github.json`. After that every capture can start logged in:
 
 ```bash
-python -m netcap github.com --session=sessions/github.json --chrome
+python -m netcap capture github.com --session=sessions/github.json --chrome
 ```
 
 Log in once and keep reusing the file. Login pages are watched closely for bots, so logging in again and again is the fastest way to get your account flagged. Use the same `--chrome` setting for logging in and capturing so the site sees the same browser both times. If a strict site still kicks you out add `--headed` too.
@@ -99,8 +136,8 @@ Sites can tell when a browser is being controlled by a script, and they watch lo
 So if a site is strict, use both for both steps:
 
 ```bash
-python -m netcap github.com --login=sessions/github.json --chrome
-python -m netcap github.com --session=sessions/github.json --chrome --headed
+python -m netcap capture github.com --login=sessions/github.json --chrome
+python -m netcap capture github.com --session=sessions/github.json --chrome --headed
 ```
 
 Sessions expire. If a capture shows the login page instead of your account, run `--login` again. netcap won't warn you about this so check the screenshot.
